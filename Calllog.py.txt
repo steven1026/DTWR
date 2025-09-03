@@ -1,0 +1,55 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# Define the CSV file path
+csv_file = 'Call_Logs(Tuesday_2025-08-19)-20250819.csv'
+
+# Load the call log CSV
+df = pd.read_csv(csv_file)
+
+# Define target names of interest
+target_names = [
+    "Adam Troxler", "Alexander Rodriguez", "Aron Chavez",
+    "David Quezada", "Dennis Van Sciver", "Lori Hastert",
+    "Mario Sanchez", "Michelle Morris", "Rickey Dowell",
+    "Sales", "Service"
+]
+
+# Filter for connected and answered calls
+filtered_df = df[
+    df['name'].isin(target_names) &
+    df['date_connected'].notna() &
+    pd.to_numeric(df['talk_duration'], errors='coerce').fillna(0) > 0
+]
+
+# Group by name and direction, count distinct external numbers
+grouped = filtered_df.groupby(['name', 'direction'])['external_number'].nunique().unstack(fill_value=0)
+
+# Ensure all target names are present
+for name in target_names:
+    if name not in grouped.index:
+        grouped.loc[name] = {'inbound': 0, 'outbound': 0}
+
+# Reorder rows to match the original target_names list
+grouped = grouped.loc[target_names]
+
+# Display as table
+print(grouped.reset_index())
+
+# Plot bar chart
+fig, ax = plt.subplots(figsize=(10, 6))
+ind = range(len(target_names))
+width = 0.35
+
+ax.bar([i - width/2 for i in ind], grouped['inbound'], width, label='Inbound')
+ax.bar([i + width/2 for i in ind], grouped['outbound'], width, label='Outbound')
+
+ax.set_ylabel('Distinct Call Count')
+ax.set_title('Distinct Connected Inbound vs Outbound Calls by Target Name')
+ax.set_xticks(ind)
+ax.set_xticklabels(target_names, rotation=45, ha='right')
+ax.legend()
+
+plt.tight_layout()
+plt.savefig('filtered_chart_inbound_outbound_by_target.png')
+plt.show()
